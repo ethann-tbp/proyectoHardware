@@ -17,6 +17,12 @@
 int grafo[30][30]:
 int nodosRecorrer[5];
 int nodoinicial;
+int mejorLargo = 0;
+int mejorRuta[100];
+sem_t semaforoHebras;
+pthread_mutex_t mutexCompartido;
+int hebrasActivas = 0;
+
 
 struct Hebras {
     int *nodosVisitados;
@@ -26,10 +32,77 @@ struct Hebras {
 
 void *funcionHebra(void *arg){
     //casteo de tipo para la hebra 
-    Hebras *hebra = (Hebras*)arg;
+  struct Hebras *hebra = (struct Hebras*)arg;
+  int contador = 0;
+  int i;
+  int j;
+  int k;
+  for(i = 0; i < 5; i++){
+    for(j = 0; j < hebra->largoArreglo; j++){
+      if(nodosRecorrer[i] == hebra->nodosVisitados[j]){
+        contador++;
+        break;
+      }
+    }
+  }
+  hebra->pasoPorLoSolicitado = contador;
     
+  }
+  if(hebra->pasoPorLoSolicitado == 5){
+    pthread_mutex_locked(&mutexCompartido);
+
+    if(mejorLargo == 0){
+      mejorLargo = hebra->largoArreglo;
+    
+      for(int k = 0; k < mejorLargo; k++){
+        mejorRuta[k] = hebra->nodosVisitados[k];
+      }
+    }
+    else if(hebra->largoArreglo < mejorLargo){
+      mejorLargo = hebra->largoArreglo;
+      for(k = 0; k < mejorLargo; k++){
+        mejorRuta[k] = hebra->nodosVisitados[k];
+    }
+    pthread_mutex_unlock(&mutexCompartido);
+    }
+  }
+  else{
+    int c;
+    int nodoVecino;
+    int yaVisitado = 0;
+    int nodoActual = hebra->nodosVisitados[hebra->largoArreglo - 1];
+    int filaGrafo = nodoActual - 1;
+
+    for(c = 0; grafo[filaGrafo][c] != -1; c++){
+      nodoVecino = grafo[filaGrafo][c];
+      for(k = 0; k < hebra->largoArreglo; k++){
+        if(hebra->nodosVisitados[k] == nodoVecino){
+          yaVisitado = 1;
+          break;
+        }
+      }
+      if(yaVisitado == 0){
+        struct Hebras *nuevaHebra = (struct Hebras*)malloc(sizeof(struct Hebras));
+        memcpy(nuevaHbra, hebra, sizeof(struct Hebras));
+
+        nuevaHebra->nodosVisitados[nuevaHebra->largoArreglo] = nodoVecino;
+        nuevaHebra->largoArreglo++;
+
+        phthread_mutex_lock(&mutexCompartido);
+        hebrasActivas++;
+        pthread_mutex_unlock(&mutexCompartido);
+
+        sem_wait(&semaforoHebras);
+        pthread_create(&(nuevaHebra->thread_id), NULL, funcionHebra, (void*)nuevaHebra);
+        pthread_detach(nuevaHebra->thread_id);
+      }      
+    }
+  }
 }
 
+
+  
+  
 
 void leerGrafo(){
     FILE *archivo;
@@ -73,11 +146,16 @@ void leerGrafo(){
 }
 
 int main(){
+    sem_init(&semaforoHebras, 0, 40);
+    pthread_mutex_init(&mutexCompartido, NULL);
+    
     pthread_t Hebras[50];
     Hebras *hebras[50];
     int i;
-
     for (i = 0 ; i < 50 ; i++){
         pthread_create(&Hebras[i],NULL,funcionHebra,(void*)hebras[i]);
     }
+
+    sem_destroy(&semaforoHebras);
+    phthread_mutex_destroy(&mutex_compartido);
 }
