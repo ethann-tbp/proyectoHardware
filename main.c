@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <pthread.h>
+
 int grafo[30][30]:
 int nodosRecorrer[5];
 int nodoinicial;
