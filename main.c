@@ -93,8 +93,8 @@ void *funcionHebra(void *arg){
         pthread_mutex_unlock(&mutexCompartido);
 
         sem_wait(&semaforoHebras);
-        pthread_create(&(nuevaHebra->thread_id), NULL, funcionHebra, (void*)nuevaHebra);
-        pthread_detach(nuevaHebra->thread_id);
+        pthread_create(&(nuevaHebra->idHebra), NULL, funcionHebra, (void*)nuevaHebra);
+        pthread_detach(nuevaHebra->idHebra);
       }      
     }
   }
@@ -146,16 +146,56 @@ void leerGrafo(){
 }
 
 int main(){
-    sem_init(&semaforoHebras, 0, 40);
-    pthread_mutex_init(&mutexCompartido, NULL);
-    
-    pthread_t Hebras[50];
-    Hebras *hebras[50];
-    int i;
-    for (i = 0 ; i < 50 ; i++){
-        pthread_create(&Hebras[i],NULL,funcionHebra,(void*)hebras[i]);
-    }
 
-    sem_destroy(&semaforoHebras);
-    phthread_mutex_destroy(&mutex_compartido);
+  //inicializamos el semaforo y el mutex
+  sem_init(&semaforoHebras, 0, 40);
+  pthread_mutex_init(&mutexCompartido, NULL);
+    
+  """
+  pthread_t Hebras[50];
+  Hebras *hebras[50];
+  int i;
+  for (i = 0 ; i < 50 ; i++){
+    pthread_create(&Hebras[i],NULL,funcionHebra,(void*)hebras[i]);
+    }
+  """
+
+  //se carga el archivo y se llena el grafo
+  leerGrafo();
+  struct Hebras *hebraInicial = (struct Hebras*)malloc(sizeof(struct Hebras));
+  hebraInicial->nodosVisitados[0] = nodoinicial;
+  hebraInicial->largoArreglo = 1;
+
+  //se crea la hebra inicial
+  phthread_mutex_lock(&mutexCompartido);
+  hebrasActivas++;
+  pthread_mutex_unlock(&mutexCompartido);    
+
+  //se verifica el espacio para iniciar la hebra e inicia la hebra
+  sem_wait(&semaforoHebras);
+  pthread_create(&(hebraInicial->idHebra), NULL, funcionHebra, (void*)hebraInicial);
+  pthread_detach(hebraInicial->idHebra);
+
+  //espera que las hebras terminen
+  while(1){
+    phthread_mutex_lock(&mutexCompartido);
+    if(hebrasActivas == 0){
+      pthread_mutex_unlock(&mutexCompartido);
+      break;
+    }
+    pthread_mutex_unlock(&mutexCompartido);
+  }
+
+  //se muestra mejor ruta y limpiamos
+  if(mejorLargo != 0){
+    int i;
+    for(i = 0; i < mejorLargo; i++){
+      printf("%d ", mejorRuta[i]);
+    }
+    printf("\n");
+  }
+  sem_destroy(&semaforoHebras);
+  phthread_mutex_destroy(&mutex_compartido);
+
+  return 0;
 }
